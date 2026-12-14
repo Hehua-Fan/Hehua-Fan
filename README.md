@@ -10,3 +10,5 @@
 <li>🛠 <a href="https://github.com/Hehua-Fan/Hera">Hera</a> is the full-stack template I start from.</li>
 <li>🇺🇸 Based in the United States.</li>
 </ul>
+<br>
+<img src="assets/contribution-snake.svg" width="100%" alt="A snake eating through the last year of contributions." />
