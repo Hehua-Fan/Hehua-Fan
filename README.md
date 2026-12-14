@@ -3,6 +3,8 @@
 <p>Dao is not another fire. It is the way a thing enters, holds its form, and leaves without being asked to stay.</p>
 <p>What I keep here is code.</p>
 
+<p align="center"><img src="assets/seat.jpg" width="280" alt="A figure seated in ink, on paper."></p>
+
 <!-- afterglow:start -->
 <p>
 <a href="https://www.musse-ai.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Hehua-Fan/Hehua-Fan/output/year-compact-41756263-dark.svg"><img src="https://raw.githubusercontent.com/Hehua-Fan/Hehua-Fan/output/year-compact-41756263-light.svg" width="400" alt="A spinning ASCII torus made of Hehua-Fan&#39;s contributions over the last year: weeks around the ring, days around the tube, busier days raised and brighter. Opens musse-ai.com." align="left"></picture></a><a href="https://www.musse-ai.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Hehua-Fan/Hehua-Fan/output/whoami-compact-807eb3f2-dark.svg"><img src="https://raw.githubusercontent.com/Hehua-Fan/Hehua-Fan/output/whoami-compact-807eb3f2-light.svg" width="400" alt="ForHHeart — Taste Makes Great. contributions: 3,526 in the last year; peak: 67 on 19 Apr 2026; busiest: Mondays." align="top"></picture></a><br>
