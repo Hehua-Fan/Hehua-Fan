@@ -1,3 +1,84 @@
+diff --git a/src/shapes.ts b/src/shapes.ts
+index bd87ac3..d6b42c5 100644
+--- a/src/shapes.ts
++++ b/src/shapes.ts
+@@ -48,6 +48,12 @@ interface Solid {
+  *  A closed shape glues its last week to its first. */
+ export const SHAPES = {
+   torus: { title: "A spinning ASCII torus", how: "weeks around the ring, days around the tube, busier days raised and brighter", closed: true, solid: torus },
++  taiji: {
++    title: "A spinning ASCII taiji",
++    how: "weeks around the circle, days out from the centre, one fish the ink and the other the ground, busier days stronger",
++    closed: true,
++    solid: taiji,
++  },
+   planet: {
+     title: "A spinning ASCII planet",
+     how: "weeks around the equator, days from pole to pole, each week's busiest day on the ring, busier days raised and brighter",
+@@ -241,6 +247,63 @@ function torus(calendar: Calendar): Solid {
+   };
+ }
+ 
++/** A taiji seen face on. One fish is drawn, the other is the ground, so the
++ *  page colour finishes the symbol. The eye of the drawn fish is a hole, and
++ *  the eye of the ground fish is a dot. Weeks run around the circle. */
++function taiji(calendar: Calendar): Solid {
++  const { weeks, level } = calendar;
++  const R = 1;
++  const HEAD = R / 2;
++  const EYE = 0.12;
++  const GAP = 0.055; // half the paper showing along the curve
++  const RING = 0.07; // the circle, drawn where the ground fish would otherwise vanish
++  const THICK = 0.1;
++  const yang = (x: number, y: number) => {
++    if (x * x + (y - HEAD) * (y - HEAD) <= HEAD * HEAD) return true;
++    if (x * x + (y + HEAD) * (y + HEAD) <= HEAD * HEAD) return false;
++    return x >= 0;
++  };
++  // Distance to the S, which is the left half of the upper circle and the right half of the lower one.
++  const curve = (x: number, y: number) => {
++    const upper = Math.abs(Math.hypot(x, y - HEAD) - HEAD);
++    const lower = Math.abs(Math.hypot(x, y + HEAD) - HEAD);
++    let d = Infinity;
++    if (x <= 0) d = Math.min(d, upper);
++    if (x >= 0) d = Math.min(d, lower);
++    return d;
++  };
++  // Negative inside the ink: the dark fish, minus its eye and the curve, plus the light fish's eye.
++  const mask = (x: number, y: number) => {
++    const big = Math.hypot(x, y) - R;
++    const reach = Math.hypot(x, y);
++    const ring = yang(x, y) ? Math.max(big, R - RING - reach) : 1;
++    const dot = Math.max(Math.hypot(x, y - HEAD) - EYE, big);
++    if (yang(x, y)) return Math.min(dot, ring);
++    const body = -Math.min(-big, curve(x, y) - GAP, Math.hypot(x, y + HEAD) - EYE);
++    return body;
++  };
++  const dayAt = (x: number, y: number) => {
++    const w = mod(Math.floor((Math.atan2(y, x) / TAU + 0.5) * weeks), weeks);
++    const d = Math.min(6, Math.floor(Math.min(0.999, Math.hypot(x, y) / R) * 7));
++    const raw = level[w * 7 + d]!;
++    // A quiet day still holds the fish: level 0 would vanish into the ground.
++    return Math.max(2, raw);
++  };
++  return {
++    bound: R + 0.02,
++    half: [1.28, 1.28],
++    step: 0.55,
++    distance: (x, y, z) => Math.max(mask(x, y), Math.abs(z) - THICK),
++    level: (x, y) => {
++      if (Math.hypot(x, y - HEAD) <= EYE) return 4;
++      return dayAt(x, y);
++    },
++    // Turns in its own plane, so the symbol stays a circle.
++    rotation: (t) => rotZ(TAU * t),
++    light: normalize([0.05, 0.15, 0.99]),
++  };
++}
++
+ /** A ringed planet: weeks around the equator, days from Sunday at the south
+  *  pole to Saturday at the north, and each week's busiest day on its arc of the ring. */
+ function planet(calendar: Calendar): Solid {
 diff --git a/src/theme.ts b/src/theme.ts
 index 1d68cc7..c3c37e5 100644
 --- a/src/theme.ts

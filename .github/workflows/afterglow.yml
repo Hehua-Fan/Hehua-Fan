@@ -21,9 +21,8 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
-      # Stock afterglow only ships phosphor, amber, ice, and github.
-      # The ink palette is patched in so the accent stays paper and ink
-      # instead of being pushed to a glow that clears WCAG on GitHub's ground.
+      # Stock afterglow has no ink palette and no taiji.
+      # The patch adds both: paper and ink, and a face-on taiji in place of the torus.
       - name: Draw the dashboard
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -32,7 +31,7 @@ jobs:
           INPUT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_THEME: ink
           INPUT_DENSITY: compact
-          INPUT_SHAPE: torus
+          INPUT_SHAPE: taiji
           INPUT_SESSION: forhheart
           INPUT_OUT: ${{ github.workspace }}/afterglow
           INPUT_README: ${{ github.workspace }}/README.md
