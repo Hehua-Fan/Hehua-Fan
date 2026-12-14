@@ -14,11 +14,14 @@ const LEVEL = {
   FOURTH_QUARTILE: 4,
 };
 
-const INK = [null, '#8d867c', '#5c564e', '#332e28', '#1a1714'];
-const QUIET = '#e6ddd0';
-const PAPER = '#f4efe4';
+// Official contribution-graph ramps. Light and dark are separate files
+// because a README image follows GitHub's theme fragment, not a media query.
+const THEMES = {
+  light: ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'],
+  dark: ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'],
+};
 const BLACK = '#1a1714';
-const WHITE = '#f7f3ea';
+const WHITE = '#ffffff';
 
 function gridFromPayload(payload) {
   const weeks = payload.data.user.contributionsCollection.contributionCalendar.weeks;
@@ -40,7 +43,7 @@ function foodCount(grid, owns) {
   return n;
 }
 
-function cellLayer(grid, black, white) {
+function cellLayer(grid, black, white, palette) {
   const { CELL, MARGIN, STEP, PAD_TOP, PAD_LEFT } = snake;
   const cx = (c) => MARGIN + c * STEP + CELL / 2;
   const cy = (r) => MARGIN + r * STEP + CELL / 2;
@@ -57,11 +60,12 @@ function cellLayer(grid, black, white) {
       const y = r + PAD_TOP;
       const px = (cx(x) - CELL / 2).toFixed(1);
       const py = (cy(y) - CELL / 2).toFixed(1);
+      const empty = palette[0];
+      const color = palette[level];
       if (level === 0) {
-        markup += `<use href="#cs" x="${px}" y="${py}" fill="${QUIET}"/>`;
+        markup += `<use href="#cs" x="${px}" y="${py}" fill="${empty}"/>`;
         continue;
       }
-      const color = INK[level];
       const owner = r <= 3 ? black : white;
       const key = `${x},${y}`;
       if (!owner.eatenIndexOf.has(key) || !owner.revealIndexOf.has(key)) {
@@ -77,8 +81,8 @@ function cellLayer(grid, black, white) {
       style += `@keyframes ${name}{`
         + `0%{fill:${color};opacity:1;transform:scale(1);}`
         + `${tEaten.toFixed(2)}%{fill:${color};opacity:1;transform:scale(1);}`
-        + `${(tEaten + eps).toFixed(2)}%{fill:${QUIET};opacity:1;transform:scale(1);}`
-        + `${tReveal.toFixed(2)}%{fill:${QUIET};opacity:1;transform:scale(1);}`
+        + `${(tEaten + eps).toFixed(2)}%{fill:${empty};opacity:1;transform:scale(1);}`
+        + `${tReveal.toFixed(2)}%{fill:${empty};opacity:1;transform:scale(1);}`
         + `${(tReveal + eps).toFixed(2)}%{fill:${color};opacity:0;transform:scale(0.2);}`
         + `${Math.min(100, tReveal + eps + growPct).toFixed(2)}%{fill:${color};opacity:1;transform:scale(1.12);}`
         + `${Math.min(100, tReveal + eps + popPct).toFixed(2)}%{fill:${color};opacity:1;transform:scale(1);}`
@@ -89,21 +93,19 @@ function cellLayer(grid, black, white) {
   return { markup, style };
 }
 
-function render(grid) {
+function render(grid, palette) {
   const blackGrid = grid.map((col) => col.map((level, r) => (r <= 3 ? level : 0)));
   const whiteGrid = grid.map((col) => col.map((level, r) => (r >= 4 ? level : 0)));
-  const shared = { skipCells: true, parts: true, levelFill: INK, level0: QUIET };
+  const shared = { skipCells: true, parts: true };
 
   const black = snake.buildSvg(blackGrid, { base: BLACK }, 1, {
     ...shared,
     id: 'b',
-    stroke: PAPER,
     solve: { edge: 'top', band: { min: 0, max: 3 } },
   });
   const white = snake.buildSvg(whiteGrid, { base: WHITE }, 1, {
     ...shared,
     id: 'w',
-    stroke: BLACK,
     solve: { edge: 'bottom', band: { min: 4, max: 6 } },
   });
 
@@ -115,13 +117,12 @@ function render(grid) {
     );
   }
 
-  const cells = cellLayer(grid, black, white);
+  const cells = cellLayer(grid, black, white, palette);
   const { CELL } = snake;
   return {
     eaten: black.eatenCount + white.eatenCount,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${black.W.toFixed(1)} ${black.H.toFixed(1)}" width="100%" height="100%">
   <defs><rect id="cs" width="${CELL}" height="${CELL}" rx="2.4"/><style>${black.style}${white.style}${cells.style}</style></defs>
-  <rect width="100%" height="100%" fill="${PAPER}"/>
   ${cells.markup}
   <g transform="translate(${black.originPx.toFixed(2)},${black.originPy.toFixed(2)})">${black.segments}</g>
   <g transform="translate(${white.originPx.toFixed(2)},${white.originPy.toFixed(2)})">${white.segments}</g>
@@ -135,12 +136,13 @@ async function main() {
     ? gridFromPayload(JSON.parse(readFileSync(arg, 'utf8')))
     : await snake.fetchCalendar(process.env.GITHUB_REPOSITORY_OWNER || 'Hehua-Fan', process.env.GITHUB_TOKEN);
 
-  const { svg, eaten } = render(grid);
-  if (eaten < 50) throw new Error(`calendar looks public-only (${eaten} food cells)`);
-
-  const out = join(__dirname, '..', 'assets', 'twin-snakes.svg');
-  writeFileSync(out, svg);
-  console.log(`wrote assets/twin-snakes.svg — ${grid.length} weeks, ${eaten} food`);
+  for (const [name, palette] of Object.entries(THEMES)) {
+    const { svg, eaten } = render(grid, palette);
+    if (eaten < 50) throw new Error(`calendar looks public-only (${eaten} food cells)`);
+    const out = join(__dirname, '..', 'assets', `snakes-${name}.svg`);
+    writeFileSync(out, svg);
+    console.log(`wrote assets/snakes-${name}.svg — ${grid.length} weeks, ${eaten} food`);
+  }
 }
 
 if (require.main === module) {
