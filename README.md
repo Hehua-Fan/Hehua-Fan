@@ -11,4 +11,4 @@
 <li>🇺🇸 Based in the United States.</li>
 </ul>
 <br>
-<img src="assets/taiji-snakes.svg" width="100%" alt="Two snakes, black and white, each eating its own weeks of the year." />
+<img src="assets/twin-snakes.svg" width="100%" alt="Two snakes, black and white, each eating its own half of the year." />

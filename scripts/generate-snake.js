@@ -118,7 +118,7 @@ function lerpColor(hexA, hexB, t) {
 }
 
 // Pure data solver — no DOM, runs at build time.
-function solveSnake(grid) {
+function solveSnake(grid, options = {}) {
   const WEEKS = grid.length;
   const DAYS_TOTAL = DAYS + PAD_TOP + PAD_BOTTOM;
   const WEEKS_TOTAL = WEEKS + PAD_LEFT + PAD_RIGHT;
@@ -140,10 +140,24 @@ function solveSnake(grid) {
   let totalEatable = 0;
   for (let c = 0; c < WEEKS; c++) for (let r = 0; r < DAYS; r++) if (grid[c][r] > 0) totalEatable++;
 
-  const spawnPoint = { x: Math.min(10, WEEKS_TOTAL - 1), y: 0 };
-  const cornerPoint = { x: 0, y: 0 };
-  const preExitPoint = { x: WEEKS_TOTAL - 1, y: PAD_TOP };
-  const exitCornerPoint = { x: WEEKS_TOTAL - 1, y: 0 };
+  // A second snake rides the bottom edge. Its band is sealed so it cannot
+  // walk into the other snake's rows, including the side padding.
+  const edge = options.edge === 'bottom' ? 'bottom' : 'top';
+  const edgeY = edge === 'bottom' ? DAYS_TOTAL - 1 : 0;
+  if (options.band) {
+    const yMin = edge === 'top' ? 0 : PAD_TOP + options.band.min;
+    const yMax = edge === 'bottom' ? DAYS_TOTAL - 1 : PAD_TOP + options.band.max;
+    for (let x = 0; x < WEEKS_TOTAL; x++) {
+      for (let y = 0; y < DAYS_TOTAL; y++) {
+        if (y < yMin || y > yMax) state[x][y] = { level: 9, eaten: false };
+      }
+    }
+  }
+
+  const spawnPoint = { x: Math.min(10, WEEKS_TOTAL - 1), y: edgeY };
+  const cornerPoint = { x: 0, y: edgeY };
+  const preExitPoint = { x: WEEKS_TOTAL - 1, y: edge === 'bottom' ? PAD_TOP + DAYS - 1 : PAD_TOP };
+  const exitCornerPoint = { x: WEEKS_TOTAL - 1, y: edgeY };
 
   let head = spawnPoint;
   let eatenCount = 0;
@@ -634,8 +648,8 @@ function solveSnake(grid) {
       for (const [dx, dy] of dirs) {
         const nx = cur.x + dx, ny = cur.y + dy;
         if (nx < 0 || nx >= WEEKS_TOTAL || ny < 0 || ny >= DAYS_TOTAL) continue;
-        if (forbidTop && ny === 0) continue;
-        if (confineTop && ny !== 0) continue;
+        if (forbidTop && ny === edgeY) continue;
+        if (confineTop && ny !== edgeY) continue;
         const key = nx + ',' + ny;
         if (finalized.has(key)) continue;
         const ncell = ctx.state[nx][ny];
@@ -716,8 +730,11 @@ function collapseCollinear(trail) {
   return stops;
 }
 
-function buildSvg(grid, colors, speedMultiplier = 1) {
-  const solved = solveSnake(grid);
+function buildSvg(grid, colors, speedMultiplier = 1, options = {}) {
+  const id = options.id || '';
+  const levelFill = options.levelFill || LEVEL_FILL;
+  const emptyFill = options.level0 || 'var(--lvl0)';
+  const solved = solveSnake(grid, options.solve || {});
   const { trail, growAt, legCStartIndex, legCEndIndex, eatenCells, WEEKS_TOTAL, DAYS_TOTAL, WEEKS } = solved;
   const lastIdx = trail.length - 1;
   const stepsPerSec = STEPS_PER_SEC * speedMultiplier;
@@ -732,7 +749,9 @@ function buildSvg(grid, colors, speedMultiplier = 1) {
   const BODY_COLOR = colors.base;
   const TAIL_COLOR = darken(colors.base, 0.6);
 
-  let style = `:root{--lvl0:${LEVEL0_DARK};}@media (prefers-color-scheme: light){:root{--lvl0:${LEVEL0_LIGHT};}}`;
+  let style = options.level0
+    ? ''
+    : `:root{--lvl0:${LEVEL0_DARK};}@media (prefers-color-scheme: light){:root{--lvl0:${LEVEL0_LIGHT};}}`;
 
   // ---- grid cells: static level-0, per-cell hide/reveal keyframe for eaten ones ----
   const eatenIndexOf = new Map();
@@ -753,21 +772,25 @@ function buildSvg(grid, colors, speedMultiplier = 1) {
 
   let cells = '';
   let cellAnimId = 0;
-  for (let c = 0; c < WEEKS; c++) {
+  if (!options.skipCells) for (let c = 0; c < WEEKS; c++) {
     for (let r = 0; r < DAYS; r++) {
       const level = grid[c][r];
       if (level === null) continue;
       const x = c + PAD_LEFT, y = r + PAD_TOP;
       const px = (cx(x) - CELL / 2).toFixed(1), py = (cy(y) - CELL / 2).toFixed(1);
       if (level === 0) {
-        cells += `<use href="#cs" x="${px}" y="${py}" fill="var(--lvl0)"/>`;
+        cells += `<use href="#cs" x="${px}" y="${py}" fill="${emptyFill}"/>`;
         continue;
       }
       const key = x + ',' + y;
+      const color = levelFill[level];
+      if (!eatenIndexOf.has(key)) {
+        cells += `<use href="#cs" x="${px}" y="${py}" fill="${color}"/>`;
+        continue;
+      }
       const tEaten = (eatenIndexOf.get(key) / lastIdx) * 100;
       const tReveal = (revealIndexOf.get(key) / lastIdx) * 100;
-      const color = LEVEL_FILL[level];
-      const name = `cg${cellAnimId++}`;
+      const name = `${id}cg${cellAnimId++}`;
       const eps = 0.03;
       // Pop-in spans POP_DUR_SEC total: growPct to the overshoot, the rest
       // settling back down — same 2:1 ratio as the original fixed offsets.
@@ -776,8 +799,8 @@ function buildSvg(grid, colors, speedMultiplier = 1) {
       style += `@keyframes ${name}{`
         + `0%{fill:${color};opacity:1;transform:scale(1);}`
         + `${(tEaten).toFixed(2)}%{fill:${color};opacity:1;transform:scale(1);}`
-        + `${(tEaten + eps).toFixed(2)}%{fill:var(--lvl0);opacity:1;transform:scale(1);}`
-        + `${(tReveal).toFixed(2)}%{fill:var(--lvl0);opacity:1;transform:scale(1);}`
+        + `${(tEaten + eps).toFixed(2)}%{fill:${emptyFill};opacity:1;transform:scale(1);}`
+        + `${(tReveal).toFixed(2)}%{fill:${emptyFill};opacity:1;transform:scale(1);}`
         + `${(tReveal + eps).toFixed(2)}%{fill:${color};opacity:0;transform:scale(0.2);}`
         + `${Math.min(100, tReveal + eps + growPct).toFixed(2)}%{fill:${color};opacity:1;transform:scale(1.12);}`
         + `${Math.min(100, tReveal + eps + popPct).toFixed(2)}%{fill:${color};opacity:1;transform:scale(1);}`
@@ -793,7 +816,7 @@ function buildSvg(grid, colors, speedMultiplier = 1) {
   // animation-delay — keeps file size sane regardless of segment count.
   const posStops = collapseCollinear(trail);
   const originPx = cx(trail[0].x), originPy = cy(trail[0].y);
-  style += `@keyframes snake-pos{`
+  style += `@keyframes ${id}snake-pos{`
     + posStops.map(s => `${((s.i / lastIdx) * 100).toFixed(2)}%{transform:translate(${(cx(s.x) - originPx).toFixed(2)}px,${(cy(s.y) - originPy).toFixed(2)}px);}`).join('')
     + `}`;
 
@@ -880,13 +903,14 @@ function buildSvg(grid, colors, speedMultiplier = 1) {
   // pops in over the exact same real-world duration.
   const HOLD_CAP = 0.3;
 
-  style += `@keyframes head-pop{0%{opacity:0;transform:scale(0);}100%{opacity:1;transform:scale(1);}}`;
+  style += `@keyframes ${id}head-pop{0%{opacity:0;transform:scale(0);}100%{opacity:1;transform:scale(1);}}`;
 
   for (let n = 0; n < segCount; n++) {
     // Positive delay trails segment n behind the head by n steps (wrapper
     // position only — the shape animation below is already absolute-timed
     // and must not be delayed again).
-    const posDelay = n / stepsPerSec;
+    const phase = options.phaseRatio ? options.phaseRatio * totalDuration : (options.phase || 0);
+    const posDelay = n / stepsPerSec + phase;
     if (n === 0) {
       // Head has no growth/tail-fade animation of its own (fixed size/color
       // always), so unlike the body segments below it doesn't need a
@@ -894,8 +918,8 @@ function buildSvg(grid, colors, speedMultiplier = 1) {
       // plain one-shot pop-in from scale 0, same HOLD_CAP duration. posDelay
       // is always 0 for the head (n=0), so it pops in immediately at t=0
       // with no hold phase, right as the page loads.
-      segments += `<g style="will-change:transform;animation:snake-pos ${totalDuration.toFixed(2)}s linear infinite;animation-delay:${posDelay.toFixed(3)}s;">`
-        + `<rect x="${(-MAX_SIZE / 2).toFixed(2)}" y="${(-MAX_SIZE / 2).toFixed(2)}" width="${MAX_SIZE}" height="${MAX_SIZE}" rx="${(MAX_SIZE * 0.32).toFixed(2)}" fill="${HEAD_COLOR}" style="will-change:transform;animation:head-pop ${HOLD_CAP}s linear 1;animation-fill-mode:none;transform-box:fill-box;transform-origin:center;"/>`
+      segments += `<g style="will-change:transform;animation:${id}snake-pos ${totalDuration.toFixed(2)}s linear infinite;animation-delay:${posDelay.toFixed(3)}s;">`
+        + `<rect x="${(-MAX_SIZE / 2).toFixed(2)}" y="${(-MAX_SIZE / 2).toFixed(2)}" width="${MAX_SIZE}" height="${MAX_SIZE}" rx="${(MAX_SIZE * 0.32).toFixed(2)}" fill="${HEAD_COLOR}" style="will-change:transform;${options.stroke ? `stroke:${options.stroke};stroke-width:1.15;` : ''}animation:${id}head-pop ${HOLD_CAP}s linear 1;animation-fill-mode:none;transform-box:fill-box;transform-origin:center;"/>`
         + `</g>`;
       continue;
     }
@@ -993,7 +1017,7 @@ function buildSvg(grid, colors, speedMultiplier = 1) {
 
     let kf = '';
     for (const [pct, bit] of stopList) kf += `${pct.toFixed(2)}%{${bit}}`;
-    const name = `seg${n}`;
+    const name = `${id}seg${n}`;
     style += `@keyframes ${name}{${kf}}`;
 
     // Startup segments (birth===0) are already opacity:1/full-scale in
@@ -1021,9 +1045,17 @@ function buildSvg(grid, colors, speedMultiplier = 1) {
       segStyle = `animation:${name} ${totalDuration.toFixed(2)}s linear infinite;`;
     }
 
-    segments += `<g style="will-change:transform;animation:snake-pos ${totalDuration.toFixed(2)}s linear infinite;animation-delay:${posDelay.toFixed(3)}s;">`
-      + `<rect x="${(-MAX_SIZE / 2).toFixed(2)}" y="${(-MAX_SIZE / 2).toFixed(2)}" width="${MAX_SIZE}" height="${MAX_SIZE}" rx="${(MAX_SIZE * 0.32).toFixed(2)}" fill="${BODY_COLOR}" style="will-change:transform;${segStyle}transform-box:fill-box;transform-origin:center;"/>`
+    segments += `<g style="will-change:transform;animation:${id}snake-pos ${totalDuration.toFixed(2)}s linear infinite;animation-delay:${posDelay.toFixed(3)}s;">`
+      + `<rect x="${(-MAX_SIZE / 2).toFixed(2)}" y="${(-MAX_SIZE / 2).toFixed(2)}" width="${MAX_SIZE}" height="${MAX_SIZE}" rx="${(MAX_SIZE * 0.32).toFixed(2)}" fill="${BODY_COLOR}" style="will-change:transform;${options.stroke ? `stroke:${options.stroke};stroke-width:1.15;` : ''}${segStyle}transform-box:fill-box;transform-origin:center;"/>`
       + `</g>`;
+  }
+
+  if (options.parts) {
+    return {
+      style, segments, cells, originPx, originPy, W, H,
+      totalDuration, lastIdx, eatenIndexOf, revealIndexOf,
+      eatenCount: eatenCells.length,
+    };
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" width="100%" height="100%">
@@ -1063,4 +1095,12 @@ async function main() {
   console.log(`Generated assets/contribution-snake.svg — ${grid.length} weeks`);
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = {
+  fetchCalendar,
+  solveSnake,
+  buildSvg,
+  CELL, GAP, MARGIN, STEP, DAYS,
+  PAD_TOP, PAD_LEFT,
+};
