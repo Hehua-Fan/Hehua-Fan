@@ -1,0 +1,11 @@
+{
+  "theme": {
+    "accent": "#1a1714"
+  },
+  "contributionSnake": {
+    "color": "#1a1714",
+    "speed": 1,
+    "startLength": 4,
+    "maxLength": 20
+  }
+}

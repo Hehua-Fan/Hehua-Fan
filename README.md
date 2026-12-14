@@ -11,7 +11,5 @@
 <li>🇺🇸 Based in the United States.</li>
 </ul>
 <br>
-<img src="assets/fx1-light.svg#gh-light-mode-only" width="100%" alt="The year bending into one candlestick per week." />
-<img src="assets/fx1-dark.svg#gh-dark-mode-only" width="100%" alt="The year bending into one candlestick per week." />
-<img src="assets/fx2-light.svg#gh-light-mode-only" width="100%" alt="Busy weeks stacked into taller candles." />
-<img src="assets/fx2-dark.svg#gh-dark-mode-only" width="100%" alt="Busy weeks stacked into taller candles." />
+<img src="assets/snake-light.svg#gh-light-mode-only" width="100%" alt="Two snakes, black and white, each eating its own half of the year." />
+<img src="assets/snake-dark.svg#gh-dark-mode-only" width="100%" alt="Two snakes, black and white, each eating its own half of the year." />
