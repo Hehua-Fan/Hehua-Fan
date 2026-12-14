@@ -1,135 +1,5 @@
-diff --git a/src/panes.ts b/src/panes.ts
-index d428d9a..50141f8 100644
---- a/src/panes.ts
-+++ b/src/panes.ts
-@@ -5,7 +5,7 @@ import { BAND, HALF, INSET, Ink, PAD, TEXT, baseline, piece, type Chrome, type D
- import type { YearStats } from "./stats";
- import { bare, columns, escapeXml, fit, wrap } from "./text";
- import type { Palette } from "./theme";
--import { RAMP, SHAPES, renderShape, shapeWeeks, type Frame, type Shape } from "./shapes";
-+import { RAMP, SHAPES, TAIJI, renderShape, shapeWeeks, type Frame, type Shape } from "./shapes";
- 
- const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
- const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
-@@ -151,16 +151,27 @@ export function yearPane(profile: Profile, href: string, compact: boolean, shape
-           // The canvas stops at a square: a pane stretched tall beside others
-           // keeps its shape the size a square pane would draw it.
-           const rows = Math.min(Math.floor((area - 8) / glyph.height), Math.floor((cols * glyph.width) / glyph.height));
-+          // The taiji is one pose. The pane rotates that pose, so the stroked arcs
-+          // stay on the cells. A frame-by-frame spin would leave the circle behind.
-+          const frameCount = shape === "taiji" ? 1 : FRAMES;
-           const key = `${shape} ${cols}x${rows}`;
-           let frames = frameCache.get(key);
-           if (!frames) {
--            frames = renderShape(shape, profile, { cols, rows, frames: FRAMES, cellAspect: glyph.width / glyph.height });
-+            frames = renderShape(shape, profile, { cols, rows, frames: frameCount, cellAspect: glyph.width / glyph.height });
-             frameCache.set(key, frames);
-           }
-           ink.regular += RAMP;
-           const left = (width - cols * glyph.width) / 2;
-           const top = BAND + (area - rows * glyph.height) / 2;
--          const body = frameMarkup(frames, cols, rows, left, top, glyph);
-+          let body = frameMarkup(frames, cols, rows, left, top, glyph);
-+          let taijiCss = "";
-+          let taijiDefs = "";
-+          if (shape === "taiji") {
-+            const dressed = dressTaiji(body, { cols, rows, left, top, glyph, palette });
-+            body = dressed.body;
-+            taijiCss = dressed.css;
-+            taijiDefs = dressed.defs;
-+          }
- 
-           // The legend, in GitHub's own words: less to more.
-           let legendMarkup = "";
-@@ -178,11 +189,13 @@ export function yearPane(profile: Profile, href: string, compact: boolean, shape
-           const step = 100 / frames.length;
-           const [trail, fade] = palette.afterglow;
-           return {
--            defs: palette.glow
--              ? `<filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${compact ? 1.6 : 2.2}" result="blur"/>` +
--                `<feComponentTransfer in="blur" result="halo"><feFuncA type="linear" slope="0.7"/></feComponentTransfer>` +
--                `<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
--              : "",
-+            defs:
-+              taijiDefs +
-+              (palette.glow
-+                ? `<filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${compact ? 1.6 : 2.2}" result="blur"/>` +
-+                  `<feComponentTransfer in="blur" result="halo"><feFuncA type="linear" slope="0.7"/></feComponentTransfer>` +
-+                  `<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
-+                : ""),
-             body: (palette.glow ? `<g filter="url(#glow)">${body}</g>` : body) + legendMarkup,
-             css:
-               `.t{font-size:${glyph.size}px}` +
-@@ -191,7 +204,8 @@ export function yearPane(profile: Profile, href: string, compact: boolean, shape
-               `@keyframes frame{0%{visibility:visible;opacity:1}${+step.toFixed(4)}%{opacity:${trail}}` +
-               `${+(step * 2).toFixed(4)}%{opacity:${fade}}${+(step * 3).toFixed(4)}%{visibility:hidden;opacity:0}}` +
-               `@media (prefers-reduced-motion:reduce){.frame{animation:none}.frame.poster{visibility:visible}}` +
--              frames.map((_, index) => `#f${index}{animation-delay:${+(index * slot).toFixed(4)}s}`).join(""),
-+              frames.map((_, index) => `#f${index}{animation-delay:${+(index * slot).toFixed(4)}s}`).join("") +
-+              taijiCss,
-           };
-         },
-       },
-@@ -239,6 +253,57 @@ function frameMarkup(frames: Frame[], cols: number, rows: number, left: number,
-   return body;
- }
- 
-+/** Circles and the S, in the same place as the cells. The clip shears the
-+ *  glyphs to those arcs, and the stroke is what the eye reads as the edge. */
-+function dressTaiji(
-+  body: string,
-+  box: { cols: number; rows: number; left: number; top: number; glyph: Glyph; palette: Palette },
-+): { body: string; defs: string; css: string } {
-+  const { radius, eye, half } = TAIJI;
-+  const { cols, rows, left, top, glyph, palette } = box;
-+  const aspect = glyph.width / glyph.height;
-+  const cellH = Math.max((half * 2) / rows, (half * 2) / (cols * aspect));
-+  const cx = left + (cols * glyph.width) / 2;
-+  const cy = top + (rows * glyph.height) / 2;
-+  const r = (radius / cellH) * glyph.height;
-+  const e = (eye / cellH) * glyph.height;
-+  const head = r / 2;
-+  const n = (v: number) => +v.toFixed(2);
-+  const x = n(cx);
-+  const y = n(cy);
-+  const topY = n(cy - r);
-+  const botY = n(cy + r);
-+  const mid = n(cy);
-+  const hr = n(head);
-+  const rr = n(r);
-+  // Left of the big circle, then the lower head's right arc, then the upper head's left arc.
-+  const fish = `M${x} ${topY}A${rr} ${rr} 0 0 0 ${x} ${botY}A${hr} ${hr} 0 0 0 ${x} ${mid}A${hr} ${hr} 0 0 0 ${x} ${topY}Z`;
-+  const disc = (at: number) => {
-+    const ey = n(at);
-+    const er = n(e);
-+    return `M${n(cx + e)} ${ey}A${er} ${er} 0 1 0 ${n(cx - e)} ${ey}A${er} ${er} 0 1 0 ${n(cx + e)} ${ey}Z`;
-+  };
-+  const defs =
-+    `<clipPath id="taiji-fish" clipPathUnits="userSpaceOnUse">` +
-+    `<path clip-rule="evenodd" d="${fish}${disc(cy + head)}${disc(cy - head)}"/>` +
-+    `</clipPath>`;
-+  const ink = `fill="none" stroke="${palette.fg}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"`;
-+  const marks =
-+    `<circle cx="${x}" cy="${y}" r="${rr}" ${ink}/>` +
-+    `<path d="M${x} ${topY}A${hr} ${hr} 0 0 0 ${x} ${mid}A${hr} ${hr} 0 0 0 ${x} ${botY}" ${ink}/>` +
-+    `<circle cx="${x}" cy="${n(cy + head)}" r="${n(e)}" ${ink}/>` +
-+    `<circle cx="${x}" cy="${n(cy - head)}" r="${n(e)}" ${ink}/>`;
-+  return {
-+    body: `<g class="taiji"><g clip-path="url(#taiji-fish)">${body}</g>${marks}</g>`,
-+    defs,
-+    css:
-+      `.taiji .frame{visibility:visible;animation:none}` +
-+      `.taiji{transform-origin:${x}px ${y}px;animation:taiji-spin ${PERIOD}s linear infinite}` +
-+      `@keyframes taiji-spin{to{transform:rotate(360deg)}}` +
-+      `@media (prefers-reduced-motion:reduce){.taiji{animation:none}}`,
-+  };
-+}
-+
- // ── whoami ──────────────────────────────────────────────────────────────────
- 
- export function whoamiPane(profile: Profile, stats: YearStats, who: string[], href: string | undefined, compact: boolean): Pane {
 diff --git a/src/shapes.ts b/src/shapes.ts
-index bd87ac3..d54cf5a 100644
+index bd87ac3..d6b42c5 100644
 --- a/src/shapes.ts
 +++ b/src/shapes.ts
 @@ -48,6 +48,12 @@ interface Solid {
@@ -145,21 +15,20 @@ index bd87ac3..d54cf5a 100644
    planet: {
      title: "A spinning ASCII planet",
      how: "weeks around the equator, days from pole to pole, each week's busiest day on the ring, busier days raised and brighter",
-@@ -241,6 +247,65 @@ function torus(calendar: Calendar): Solid {
+@@ -241,6 +247,63 @@ function torus(calendar: Calendar): Solid {
    };
  }
  
-+/** Shared with the year pane, which strokes these arcs as real circles. The
-+ *  cells only fill the fish; a character ring cannot hold a round edge. */
-+export const TAIJI = { radius: 1, eye: 0.12, half: 1.28, inflate: 0.08 } as const;
-+
 +/** A taiji seen face on. One fish is drawn, the other is the ground, so the
 + *  page colour finishes the symbol. The eye of the drawn fish is a hole, and
 + *  the eye of the ground fish is a dot. Weeks run around the circle. */
 +function taiji(calendar: Calendar): Solid {
 +  const { weeks, level } = calendar;
-+  const { radius: R, eye: EYE, half, inflate: INFLATE } = TAIJI;
++  const R = 1;
 +  const HEAD = R / 2;
++  const EYE = 0.12;
++  const GAP = 0.055; // half the paper showing along the curve
++  const RING = 0.07; // the circle, drawn where the ground fish would otherwise vanish
 +  const THICK = 0.1;
 +  const yang = (x: number, y: number) => {
 +    if (x * x + (y - HEAD) * (y - HEAD) <= HEAD * HEAD) return true;
@@ -175,14 +44,15 @@ index bd87ac3..d54cf5a 100644
 +    if (x >= 0) d = Math.min(d, lower);
 +    return d;
 +  };
-+  // Negative inside the ink. The fish is grown past its arcs so a circular clip
-+  // shears the cells instead of leaving a stair.
++  // Negative inside the ink: the dark fish, minus its eye and the curve, plus the light fish's eye.
 +  const mask = (x: number, y: number) => {
-+    const dot = Math.hypot(x, y - HEAD) - (EYE + INFLATE);
-+    const big = Math.hypot(x, y) - (R + INFLATE);
-+    const s = curve(x, y);
-+    const fish = yang(x, y) ? (s < INFLATE && big < 0 ? s - INFLATE : 1) : big > 0 ? big : Math.min(big, s - INFLATE);
-+    return Math.min(fish, dot);
++    const big = Math.hypot(x, y) - R;
++    const reach = Math.hypot(x, y);
++    const ring = yang(x, y) ? Math.max(big, R - RING - reach) : 1;
++    const dot = Math.max(Math.hypot(x, y - HEAD) - EYE, big);
++    if (yang(x, y)) return Math.min(dot, ring);
++    const body = -Math.min(-big, curve(x, y) - GAP, Math.hypot(x, y + HEAD) - EYE);
++    return body;
 +  };
 +  const dayAt = (x: number, y: number) => {
 +    const w = mod(Math.floor((Math.atan2(y, x) / TAU + 0.5) * weeks), weeks);
@@ -192,18 +62,16 @@ index bd87ac3..d54cf5a 100644
 +    return Math.max(2, raw);
 +  };
 +  return {
-+    bound: R + INFLATE + 0.02,
-+    half: [half, half],
-+    // The eye is smaller than a coarse step, and skipping it leaves a square dot.
-+    step: 0.3,
++    bound: R + 0.02,
++    half: [1.28, 1.28],
++    step: 0.55,
 +    distance: (x, y, z) => Math.max(mask(x, y), Math.abs(z) - THICK),
 +    level: (x, y) => {
-+      if (Math.hypot(x, y - HEAD) <= EYE + INFLATE) return 4;
++      if (Math.hypot(x, y - HEAD) <= EYE) return 4;
 +      return dayAt(x, y);
 +    },
-+    // The pane turns the whole symbol, arcs included. A per-cell spin would
-+    // leave the stroked circle behind.
-+    rotation: () => rotZ(0),
++    // Turns in its own plane, so the symbol stays a circle.
++    rotation: (t) => rotZ(TAU * t),
 +    light: normalize([0.05, 0.15, 0.99]),
 +  };
 +}
