@@ -1,0 +1,34 @@
+diff --git a/src/theme.ts b/src/theme.ts
+index 1d68cc7..c3c37e5 100644
+--- a/src/theme.ts
++++ b/src/theme.ts
+@@ -101,6 +101,29 @@ export const THEMES: Record<string, Theme> = {
+       afterglow: [0.18, 0.07],
+     },
+   },
++  // Ink on paper. No phosphor bloom: the mark is the colour, not a glow.
++  ink: {
++    dark: {
++      fg: "#f4efe4",
++      muted: "#b3a89c",
++      accent: "#f4efe4",
++      border: "#3a342e",
++      onAccent: "#1a1714",
++      levels: ["#3a342e", "#8d867c", "#c4b8a8", "#e6ddd0", "#f7f3ea"],
++      glow: false,
++      afterglow: [0.22, 0.08],
++    },
++    light: {
++      fg: "#1a1714",
++      muted: "#5c564e",
++      accent: "#1a1714",
++      border: "#d9d0c4",
++      onAccent: "#f4efe4",
++      levels: ["#d9d0c4", "#8d867c", "#5c564e", "#332e28", "#1a1714"],
++      glow: false,
++      afterglow: [0.18, 0.07],
++    },
++  },
+   // GitHub's own contribution greens.
+   github: {
+     dark: {

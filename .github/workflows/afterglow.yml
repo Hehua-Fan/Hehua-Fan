@@ -1,0 +1,71 @@
+name: afterglow
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: afterglow
+  cancel-in-progress: true
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      # Stock afterglow only ships phosphor, amber, ice, and github.
+      # The ink palette is patched in so the accent stays paper and ink
+      # instead of being pushed to a glow that clears WCAG on GitHub's ground.
+      - name: Draw the dashboard
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          INPUT_USER: ${{ github.repository_owner }}
+          INPUT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_THEME: ink
+          INPUT_DENSITY: compact
+          INPUT_SHAPE: torus
+          INPUT_SESSION: forhheart
+          INPUT_OUT: ${{ github.workspace }}/afterglow
+          INPUT_README: ${{ github.workspace }}/README.md
+          INPUT_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/output
+          INPUT_LAYOUT: |
+            year | whoami
+                 | log
+            bar
+          INPUT_WHOAMI: |
+            ForHHeart
+            Taste Makes Great.
+        run: |
+          git clone https://github.com/raelsei/afterglow.git /tmp/afterglow-src
+          git -C /tmp/afterglow-src checkout 29ffb737bb3a405b05e9afbc02a0b53f66f49b3a
+          git -C /tmp/afterglow-src apply "$GITHUB_WORKSPACE/scripts/afterglow-ink.patch"
+          cd /tmp/afterglow-src
+          bun install
+          bun src/main.ts
+
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./afterglow
+          publish_branch: output
+          force_orphan: true
+          commit_message: "afterglow: redraw"
+
+      - name: Commit the README when it changed
+        run: |
+          git diff --quiet README.md && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "afterglow: redraw"
+          git pull --rebase
+          git push
