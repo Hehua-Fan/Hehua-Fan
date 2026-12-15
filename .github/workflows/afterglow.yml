@@ -43,7 +43,7 @@ jobs:
           INPUT_WHOAMI: |
             ForHHeart
             萬物負陰而抱陽沖氣以為和
-            吾公其器於此
+            吾作陳於斯
         run: |
           git clone https://github.com/raelsei/afterglow.git /tmp/afterglow-src
           git -C /tmp/afterglow-src checkout 29ffb737bb3a405b05e9afbc02a0b53f66f49b3a
