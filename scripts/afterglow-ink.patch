@@ -1,5 +1,66 @@
+diff --git a/src/panes.ts b/src/panes.ts
+index d428d9a..26b49c5 100644
+--- a/src/panes.ts
++++ b/src/panes.ts
+@@ -251,7 +251,6 @@ export function whoamiPane(profile: Profile, stats: YearStats, who: string[], hr
+   if (stats.total > 0) figures.push(["contributions", [figure(stats.total.toLocaleString("en-US")), { text: ` in ${period(profile)}` }]]);
+   else figures.push(["contributions", [{ text: `none in ${period(profile)}`, tone: "muted" }]]);
+   if (stats.peak) figures.push(["peak", [figure(stats.peak.count.toLocaleString("en-US")), { text: ` on ${dayMonthYear(stats.peak.date)}` }]]);
+-  if (stats.busiestWeekday !== null) figures.push(["busiest", [figure(WEEKDAYS[stats.busiestWeekday]!)]]);
+   if (stats.streak >= 2) figures.push([streak, [figure(`${stats.streak} days`)]]);
+ 
+   const alt = `${[name, identity.filter(Boolean).join(" ")].filter(Boolean).join(" — ")} ${figures
+@@ -259,18 +258,31 @@ export function whoamiPane(profile: Profile, stats: YearStats, who: string[], hr
+     .join("; ")}.`;
+   const chrome: Chrome = { top: { title: "whoami", meta: `@${profile.login}` }, bottom: true };
+ 
++  // Each given line wraps on its own. A blank line is a paragraph break.
++  // The passage is the pane, so it is not cut to three lines.
++  const proseAt = (width: number): string[] => {
++    const cols = textCols(width);
++    const lines: string[] = [];
++    for (const line of identity) {
++      if (!line) {
++        if (lines.length) lines.push("");
++        continue;
++      }
++      lines.push(...wrap(line, cols, 12));
++    }
++    while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
++    return lines;
++  };
++
+   if (compact) {
+-    // Identity runs on as prose; the figures fold into two lines.
+-    const prose = identity.filter(Boolean).join(" ");
+-    const proseLines = prose ? wrap(prose, textCols(HALF), 3) : [];
++    const proseLines = proseAt(HALF);
+     const first: Span[] =
+       stats.total > 0
+         ? [figure(stats.total.toLocaleString("en-US")), { text: " contributions" }]
+         : [{ text: `no contributions in ${period(profile)}`, tone: "muted" }];
+     if (stats.peak) first.push({ text: " · peak ", tone: "muted" }, figure(stats.peak.count.toLocaleString("en-US")));
+     const second: Span[] = [];
+-    if (stats.busiestWeekday !== null) second.push({ text: "busiest ", tone: "muted" }, figure(WEEKDAYS[stats.busiestWeekday]!));
+-    if (stats.streak >= 2) second.push({ text: second.length ? " · " : "", tone: "muted" }, figure(`${stats.streak}-day`), { text: ` ${streak}` });
++    if (stats.streak >= 2) second.push(figure(`${stats.streak}-day`), { text: ` ${streak}` });
+     const figureLines = second.length ? [first, second] : [first];
+     const natural = 2 + 1 + proseLines.length + figureLines.length;
+     return {
+@@ -289,7 +301,10 @@ export function whoamiPane(profile: Profile, stats: YearStats, who: string[], hr
+             const named = nameLine(ink, band * BAND + 20, name, nameSize, typing);
+             let body = named.body;
+             band++;
+-            for (const line of prose ? wrap(prose, textCols(width), 3) : []) body += ink.line(PAD, baseline(band++), [{ text: line }]);
++            for (const line of proseAt(width)) {
++              if (line) body += ink.line(PAD, baseline(band), [{ text: line }]);
++              band++;
++            }
+             for (const spans of figureLines) body += ink.line(PAD, baseline(band++), spans);
+             return { ...named, body };
+           },
 diff --git a/src/shapes.ts b/src/shapes.ts
-index bd87ac3..d6b42c5 100644
+index bd87ac3..d0a124b 100644
 --- a/src/shapes.ts
 +++ b/src/shapes.ts
 @@ -48,6 +48,12 @@ interface Solid {
@@ -8,22 +69,22 @@ index bd87ac3..d6b42c5 100644
    torus: { title: "A spinning ASCII torus", how: "weeks around the ring, days around the tube, busier days raised and brighter", closed: true, solid: torus },
 +  taiji: {
 +    title: "A spinning ASCII taiji",
-+    how: "weeks around the circle, days out from the centre, one fish the ink and the other the ground, busier days stronger",
++    how: "one fish the ink and the other the ground, the ink one light brown",
 +    closed: true,
 +    solid: taiji,
 +  },
    planet: {
      title: "A spinning ASCII planet",
      how: "weeks around the equator, days from pole to pole, each week's busiest day on the ring, busier days raised and brighter",
-@@ -241,6 +247,63 @@ function torus(calendar: Calendar): Solid {
+@@ -241,6 +247,54 @@ function torus(calendar: Calendar): Solid {
    };
  }
  
 +/** A taiji seen face on. One fish is drawn, the other is the ground, so the
 + *  page colour finishes the symbol. The eye of the drawn fish is a hole, and
-+ *  the eye of the ground fish is a dot. Weeks run around the circle. */
-+function taiji(calendar: Calendar): Solid {
-+  const { weeks, level } = calendar;
++ *  the eye of the ground fish is a dot. The ink is one light brown: a busier
++ *  day used to come out white. */
++function taiji(_calendar: Calendar): Solid {
 +  const R = 1;
 +  const HEAD = R / 2;
 +  const EYE = 0.12;
@@ -54,22 +115,13 @@ index bd87ac3..d6b42c5 100644
 +    const body = -Math.min(-big, curve(x, y) - GAP, Math.hypot(x, y + HEAD) - EYE);
 +    return body;
 +  };
-+  const dayAt = (x: number, y: number) => {
-+    const w = mod(Math.floor((Math.atan2(y, x) / TAU + 0.5) * weeks), weeks);
-+    const d = Math.min(6, Math.floor(Math.min(0.999, Math.hypot(x, y) / R) * 7));
-+    const raw = level[w * 7 + d]!;
-+    // A quiet day still holds the fish: level 0 would vanish into the ground.
-+    return Math.max(2, raw);
-+  };
 +  return {
 +    bound: R + 0.02,
 +    half: [1.28, 1.28],
 +    step: 0.55,
 +    distance: (x, y, z) => Math.max(mask(x, y), Math.abs(z) - THICK),
-+    level: (x, y) => {
-+      if (Math.hypot(x, y - HEAD) <= EYE) return 4;
-+      return dayAt(x, y);
-+    },
++    // Level 2 is the light brown. Level 4 is the paper white the fish was picking up.
++    level: () => 2,
 +    // Turns in its own plane, so the symbol stays a circle.
 +    rotation: (t) => rotZ(TAU * t),
 +    light: normalize([0.05, 0.15, 0.99]),

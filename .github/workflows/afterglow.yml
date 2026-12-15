@@ -43,6 +43,12 @@ jobs:
           INPUT_WHOAMI: |
             ForHHeart
             Taste Makes Great.
+
+            The universe does not keep what it makes. Life does, for a while. A civilization is that keeping, carried past one life: a fire, a law, a song, a city.
+
+            Dao is not another fire. It is the way a thing enters, holds its form, and leaves without being asked to stay.
+
+            What I keep here is code.
         run: |
           git clone https://github.com/raelsei/afterglow.git /tmp/afterglow-src
           git -C /tmp/afterglow-src checkout 29ffb737bb3a405b05e9afbc02a0b53f66f49b3a
