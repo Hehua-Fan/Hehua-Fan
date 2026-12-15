@@ -43,7 +43,6 @@ jobs:
           INPUT_WHOAMI: |
             ForHHeart
             萬物負陰而抱陽沖氣以為和
-            人之所惡唯孤寡不穀而王公以為稱
             吾公其器於此
         run: |
           git clone https://github.com/raelsei/afterglow.git /tmp/afterglow-src
