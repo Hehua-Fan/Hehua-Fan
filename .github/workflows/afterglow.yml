@@ -42,7 +42,8 @@ jobs:
             bar
           INPUT_WHOAMI: |
             ForHHeart
-            Dao is not another fire. It is the way a thing enters, holds its form, and leaves without being asked to stay.
+            万物负阴而抱阳冲气以为和
+            吾公其器于此
         run: |
           git clone https://github.com/raelsei/afterglow.git /tmp/afterglow-src
           git -C /tmp/afterglow-src checkout 29ffb737bb3a405b05e9afbc02a0b53f66f49b3a

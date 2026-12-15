@@ -1,16 +1,20 @@
 diff --git a/src/panes.ts b/src/panes.ts
-index d428d9a..26b49c5 100644
+index d428d9a..71fb009 100644
 --- a/src/panes.ts
 +++ b/src/panes.ts
-@@ -251,7 +251,6 @@ export function whoamiPane(profile: Profile, stats: YearStats, who: string[], hr
+@@ -247,31 +247,39 @@ export function whoamiPane(profile: Profile, stats: YearStats, who: string[], hr
+   const figure = (text: string): Span => ({ text, tone: "accent" });
+ 
+   const figures: [string, Span[]][] = [];
+-  const streak = profile.live ? "streak" : "best streak";
    if (stats.total > 0) figures.push(["contributions", [figure(stats.total.toLocaleString("en-US")), { text: ` in ${period(profile)}` }]]);
    else figures.push(["contributions", [{ text: `none in ${period(profile)}`, tone: "muted" }]]);
    if (stats.peak) figures.push(["peak", [figure(stats.peak.count.toLocaleString("en-US")), { text: ` on ${dayMonthYear(stats.peak.date)}` }]]);
 -  if (stats.busiestWeekday !== null) figures.push(["busiest", [figure(WEEKDAYS[stats.busiestWeekday]!)]]);
-   if (stats.streak >= 2) figures.push([streak, [figure(`${stats.streak} days`)]]);
+-  if (stats.streak >= 2) figures.push([streak, [figure(`${stats.streak} days`)]]);
  
    const alt = `${[name, identity.filter(Boolean).join(" ")].filter(Boolean).join(" — ")} ${figures
-@@ -259,18 +258,31 @@ export function whoamiPane(profile: Profile, stats: YearStats, who: string[], hr
+     .map(([key, spans]) => `${key}: ${spans.map((span) => span.text).join("")}`)
      .join("; ")}.`;
    const chrome: Chrome = { top: { title: "whoami", meta: `@${profile.login}` }, bottom: true };
  
@@ -40,14 +44,15 @@ index d428d9a..26b49c5 100644
          ? [figure(stats.total.toLocaleString("en-US")), { text: " contributions" }]
          : [{ text: `no contributions in ${period(profile)}`, tone: "muted" }];
      if (stats.peak) first.push({ text: " · peak ", tone: "muted" }, figure(stats.peak.count.toLocaleString("en-US")));
-     const second: Span[] = [];
+-    const second: Span[] = [];
 -    if (stats.busiestWeekday !== null) second.push({ text: "busiest ", tone: "muted" }, figure(WEEKDAYS[stats.busiestWeekday]!));
 -    if (stats.streak >= 2) second.push({ text: second.length ? " · " : "", tone: "muted" }, figure(`${stats.streak}-day`), { text: ` ${streak}` });
-+    if (stats.streak >= 2) second.push(figure(`${stats.streak}-day`), { text: ` ${streak}` });
-     const figureLines = second.length ? [first, second] : [first];
+-    const figureLines = second.length ? [first, second] : [first];
++    const figureLines = [first];
      const natural = 2 + 1 + proseLines.length + figureLines.length;
      return {
-@@ -289,7 +301,10 @@ export function whoamiPane(profile: Profile, stats: YearStats, who: string[], hr
+       kind: "single",
+@@ -289,7 +297,10 @@ export function whoamiPane(profile: Profile, stats: YearStats, who: string[], hr
              const named = nameLine(ink, band * BAND + 20, name, nameSize, typing);
              let body = named.body;
              band++;
